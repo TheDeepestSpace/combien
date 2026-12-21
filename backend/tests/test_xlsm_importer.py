@@ -9,7 +9,7 @@ from openpyxl import Workbook
 from app.db import Database
 from app.services.xlsm_importer import import_xlsm, preview_xlsm
 
-TEMPLATE_PATH = Path("/workspaces/combien/home_finance_template.xlsm")
+TEMPLATE_PATH = Path(__file__).resolve().parents[2] / "home_finance_template.xlsm"
 
 
 def _build_synthetic_workbook() -> bytes:

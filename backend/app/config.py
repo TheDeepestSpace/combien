@@ -14,13 +14,14 @@ class AppConfig:
 
     @classmethod
     def from_env(cls) -> AppConfig:
-        db_raw = os.environ.get("COMBIEN_DB_PATH", "/workspaces/combien/data/combien.db")
+        repo_root = Path(__file__).resolve().parents[2]
+        db_raw = os.environ.get("COMBIEN_DB_PATH", str(repo_root / "data" / "combien.db"))
         static_raw = os.environ.get("COMBIEN_STATIC_DIR", "")
         fixed_today_raw = os.environ.get("COMBIEN_FIXED_TODAY", "").strip()
 
         static_dir: Path | None = Path(static_raw) if static_raw else None
         if static_dir is None:
-            default_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+            default_dist = repo_root / "frontend" / "dist"
             if default_dist.exists():
                 static_dir = default_dist
 

@@ -20,16 +20,18 @@ COPY backend/app /app/backend/app
 RUN pip install --no-cache-dir /app/backend
 
 COPY --from=frontend-builder /build/frontend/dist /app/static
+COPY docker/entrypoint.sh /app/entrypoint.sh
 
 RUN useradd --create-home --uid 1000 combien \
+    && chmod +x /app/entrypoint.sh \
     && mkdir -p /data \
     && chown -R combien:combien /data /app
 
-USER combien
 VOLUME ["/data"]
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')" || exit 1
 
+ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

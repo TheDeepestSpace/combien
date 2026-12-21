@@ -1,5 +1,5 @@
 # Stage 1: Build static React frontend (100% bundled, zero external CDN dependencies)
-FROM node:22-slim AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:22-slim AS frontend-builder
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

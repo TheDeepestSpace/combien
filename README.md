@@ -31,7 +31,11 @@ docker run -d --name combien \
 
 ## Interactive Browser Demo (GitHub Pages + SQLite WASM)
 
-A live static demo built with `sql.js` (SQLite compiled to WebAssembly) and 3 years of generated sample data is deployed automatically to GitHub Pages via [.github/workflows/pages.yml](.github/workflows/pages.yml). Edits stay in your browser's `IndexedDB` and can be reset anytime with **Reset Demo Data**.
+Try the live 3-year interactive demo directly in your browser (running real SQLite in WebAssembly via `sql.js` — zero backend or external APIs):
+
+**[https://thedeepestspace.github.io/combien/](https://thedeepestspace.github.io/combien/)**
+
+Deployed automatically to GitHub Pages via [.github/workflows/pages.yml](.github/workflows/pages.yml). Edits stay in your browser's `IndexedDB` and can be reset anytime with **Reset Demo Data**.
 
 To build the browser WASM demo locally:
 ```bash

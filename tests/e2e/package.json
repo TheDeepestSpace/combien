@@ -1,0 +1,23 @@
+{
+  "name": "combien-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --import tsx ./node_modules/.bin/cucumber-js",
+    "test:update-snapshots": "UPDATE_SNAPSHOTS=1 node --import tsx ./node_modules/.bin/cucumber-js",
+    "install-browsers": "playwright install chromium"
+  },
+  "dependencies": {
+    "@cucumber/cucumber": "^11.2.0",
+    "pixelmatch": "^6.0.0",
+    "playwright": "^1.50.1",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.19.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4",
+    "@types/pngjs": "^6.0.5",
+    "typescript": "^5.8.2"
+  }
+}

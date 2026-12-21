@@ -1,0 +1,13 @@
+services:
+  combien:
+    build: .
+    # Or pull from GHCR once published:
+    # image: ghcr.io/<your-github-user>/combien:latest
+    container_name: combien
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      - COMBIEN_DB_PATH=/data/combien.db

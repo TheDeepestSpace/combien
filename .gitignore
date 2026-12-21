@@ -1,0 +1,49 @@
+# Sensitive personal finance workbooks — NEVER commit
+*.xlsm
+*.xlsx
+*.xls
+*.ods
+home_finance_template.xlsm
+
+# Local runtime SQLite databases & generated demo blobs
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+frontend/public/demo.db
+frontend/public/sql-wasm.wasm
+
+# Secrets / environment files
+.env
+.env.*
+!.env.example
+
+# Python
+backend/.venv/
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-demo/
+tests/e2e/node_modules/
+
+# Visual regression temporary failure artifacts (baselines ARE tracked in git)
+tests/e2e/screenshots/actual/
+tests/e2e/screenshots/diff/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

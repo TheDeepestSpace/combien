@@ -11,6 +11,8 @@ class AppConfig:
     db_path: Path
     static_dir: Path | None
     fixed_today: date | None
+    allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1", "[::1]")
+    max_upload_bytes: int = 25 * 1024 * 1024
 
     @classmethod
     def from_env(cls) -> AppConfig:
@@ -29,10 +31,20 @@ class AppConfig:
         if fixed_today_raw:
             fixed_today = date.fromisoformat(fixed_today_raw)
 
+        hosts_raw = os.environ.get("COMBIEN_ALLOWED_HOSTS", "").strip()
+        hosts = tuple(h.strip() for h in hosts_raw.split(",") if h.strip()) or (
+            "localhost",
+            "127.0.0.1",
+            "[::1]",
+        )
+        max_upload = int(os.environ.get("COMBIEN_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+
         return cls(
             db_path=Path(db_raw),
             static_dir=static_dir,
             fixed_today=fixed_today,
+            allowed_hosts=hosts,
+            max_upload_bytes=max_upload,
         )
 
     def today(self) -> date:

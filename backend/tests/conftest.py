@@ -25,5 +25,5 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         fixed_today=date(2026, 12, 20),
     )
     app = create_app(cfg)
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://localhost", headers={"X-Requested-With": "test"}) as c:
         yield c

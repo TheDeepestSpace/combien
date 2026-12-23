@@ -23,7 +23,10 @@ async function getWasm() {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(url, {
+    ...init,
+    headers: { ...(init?.headers as Record<string, string> | undefined), 'X-Requested-With': 'combien' },
+  });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {

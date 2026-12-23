@@ -1,12 +1,19 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from collections.abc import Awaitable, Callable
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import AppConfig
 from app.db import Database
 from app.routers import accounts, categories, currencies, dashboard, io, transactions
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+CSRF_HEADER = "X-Requested-With"
 
 
 def create_app(config: AppConfig | None = None) -> FastAPI:
@@ -19,6 +26,21 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     )
     app.state.config = cfg
     app.state.db = db
+
+    @app.middleware("http")
+    async def csrf_guard(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.method not in SAFE_METHODS:
+            origin = request.headers.get("origin")
+            if origin is not None and urlsplit(origin).netloc != request.headers.get("host"):
+                return JSONResponse({"detail": "Cross-origin request rejected"}, status_code=403)
+            if request.url.path.startswith("/api/") and not request.headers.get(CSRF_HEADER):
+                return JSONResponse({"detail": f"Missing {CSRF_HEADER} header"}, status_code=403)
+        return await call_next(request)
+
+    # Added last so it runs first: reject unexpected Host headers (DNS rebinding).
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(cfg.allowed_hosts))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

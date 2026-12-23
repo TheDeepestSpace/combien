@@ -6,7 +6,7 @@ import { REPO_ROOT } from './world.ts';
 async function postJson(baseUrl: string, endpoint: string, body: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(`${baseUrl}${endpoint}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'e2e' },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -18,7 +18,7 @@ async function postJson(baseUrl: string, endpoint: string, body: unknown): Promi
 async function putJson(baseUrl: string, endpoint: string, body: unknown): Promise<void> {
   const res = await fetch(`${baseUrl}${endpoint}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'e2e' },
     body: JSON.stringify(body),
   });
   if (!res.ok) {

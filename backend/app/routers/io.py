@@ -3,8 +3,10 @@ from __future__ import annotations
 import csv
 import io
 import json
+import sqlite3
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from app.db import Database
@@ -24,9 +26,34 @@ from app.services.xlsm_importer import import_xlsm, preview_xlsm
 router = APIRouter(prefix="/api/io", tags=["import-export"])
 
 
+async def read_limited(file: UploadFile, request: Request) -> bytes:
+    limit: int = request.app.state.config.max_upload_bytes
+    buf = bytearray()
+    while chunk := await file.read(1024 * 1024):
+        buf.extend(chunk)
+        if len(buf) > limit:
+            raise HTTPException(status_code=413, detail=f"Upload exceeds {limit} bytes")
+    return bytes(buf)
+
+
+def snapshot_db(db: Database) -> None:
+    """Copy the DB to a timestamped backup next to it before destructive imports."""
+    if not db.db_path.exists():
+        return
+    dest = db.db_path.with_name(
+        f"{db.db_path.name}.pre-import-{datetime.now():%Y%m%d-%H%M%S-%f}.bak"
+    )
+    dst = sqlite3.connect(str(dest))
+    try:
+        with db.connection() as src:
+            src.backup(dst)
+    finally:
+        dst.close()
+
+
 @router.post("/xlsm/preview", response_model=XlsmPreviewOut)
-async def xlsm_preview_endpoint(file: UploadFile = File(...)) -> XlsmPreviewOut:
-    data = await file.read()
+async def xlsm_preview_endpoint(request: Request, file: UploadFile = File(...)) -> XlsmPreviewOut:
+    data = await read_limited(file, request)
     try:
         return preview_xlsm(data)
     except Exception as exc:
@@ -35,12 +62,15 @@ async def xlsm_preview_endpoint(file: UploadFile = File(...)) -> XlsmPreviewOut:
 
 @router.post("/xlsm/import", response_model=XlsmImportResultOut)
 async def xlsm_import_endpoint(
+    request: Request,
     file: UploadFile = File(...),
     mode: ImportMode = Form("replace"),
     create_placeholders: bool = Form(True),
     db: Database = Depends(get_db),
 ) -> XlsmImportResultOut:
-    data = await file.read()
+    data = await read_limited(file, request)
+    if mode == "replace":
+        snapshot_db(db)
     try:
         with db.connection() as conn:
             return import_xlsm(
@@ -56,13 +86,14 @@ async def xlsm_import_endpoint(
 
 
 @router.post("/csv/preview", response_model=CsvPreviewOut)
-async def csv_preview_endpoint(file: UploadFile = File(...)) -> CsvPreviewOut:
-    data = await file.read()
+async def csv_preview_endpoint(request: Request, file: UploadFile = File(...)) -> CsvPreviewOut:
+    data = await read_limited(file, request)
     return preview_csv(data)
 
 
 @router.post("/csv/import", response_model=CsvImportResultOut)
 async def csv_import_endpoint(
+    request: Request,
     file: UploadFile = File(...),
     mapping_json: str = Form(...),
     db: Database = Depends(get_db),
@@ -72,7 +103,7 @@ async def csv_import_endpoint(
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid mapping: {exc}") from exc
 
-    data = await file.read()
+    data = await read_limited(file, request)
     with db.connection() as conn:
         return import_csv(conn, data, mapping)
 

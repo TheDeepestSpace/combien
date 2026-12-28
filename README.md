@@ -6,6 +6,7 @@ A 100% local-first personal finance web application backed by SQLite, built to r
 - **SQLite on your disk**: A single `.db` file mounted at `/data/combien.db`, easy to back up or inspect anytime.
 - **Excel-fast keyboard entry**: `Tab` / `Enter` workflow with Expense/Income toggle + absolute amount (plus inline math like `12.50+4.99`), searchable type-ahead for Accounts and Categories, full `YYYY-MM-DD HH:MM:SS` timestamps, and sticky `Date` + `Account` across entries.
 - **Historical `.xlsm` migration & Bank CSV import**: Dry-run validation preview (orphan accounts, missing strict-day FX rates, cached CAD discrepancies) before atomic SQLite import.
+- **Bank statement import with review**: Upload a headerless bank CSV (date, description, money out, money in, balance) into an account; rows are staged as an uncommitted batch (excluded from balances and reports), reviewed and edited in a modal with category/receiver suggestions and duplicate flags for overlapping statements, then committed atomically. Closed without committing? A *Pending import* banner reopens it. Bank column layouts live in `backend/app/services/bank_csv.py` (`BANK_FORMATS`).
 - **Full Dashboard parity**: This Week's Transactions, Monthly Category Limit tracker (Groceries + any category with a limit), This Month / Last Month / Custom Range accumulated Income/Spending/Profit charts, Per-Category Breakdown pie chart, and Monthly Spending by Category stacked bar chart with configurable month window and minimum cutoff.
 
 ---

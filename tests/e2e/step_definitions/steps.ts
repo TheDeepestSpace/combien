@@ -295,3 +295,80 @@ Then('no external network requests were made', function (this: CombienWorld) {
     `Detected unexpected external requests: ${this.externalRequests.join(', ')}`,
   );
 });
+
+// --- Bank statement import (uncommitted batch + review modal) ---
+
+const BANK_STATEMENT = [
+  '"2026-12-12","CORNER BAKERY","14.50","","2985.50"',
+  '"2026-12-13","CORNER BAKERY","6.25","","2979.25"',
+  '"2026-12-14","PAYROLL ACME","","2,500.00","5479.25"',
+  '"2026-12-15","FRESH MARKET","64.20","","5415.05"',
+].join('\n');
+
+When('I process the sample bank statement', async function (this: CombienWorld) {
+  const csvPath = path.join(this.tempDir, 'statement.csv');
+  fs.writeFileSync(csvPath, `${BANK_STATEMENT}\n`);
+  await this.page.getByTestId('bank-import-file').setInputFiles(csvPath);
+  await this.page.getByTestId('bank-import-process').click();
+  await this.page.getByTestId('import-review-modal').waitFor({ state: 'visible' });
+  await this.page.getByTestId('import-row').first().waitFor({ state: 'visible' });
+  await this.page.waitForLoadState('networkidle');
+});
+
+Then('the import review modal should list {string} rows', async function (this: CombienWorld, n: string) {
+  assert.equal(await this.page.getByTestId('import-row').count(), Number(n));
+});
+
+Then('the import review modal should flag {string} duplicates', async function (this: CombienWorld, n: string) {
+  assert.equal(await this.page.getByTestId('duplicate-flag').count(), Number(n));
+  const summary = await this.page.getByTestId('import-summary').innerText();
+  assert.ok(summary.includes('0 to commit'), `Summary: ${summary}`);
+});
+
+When(
+  'I set the category of import row {string} to {string}',
+  async function (this: CombienWorld, desc: string, category: string) {
+    const row = this.page.getByTestId('import-row').filter({ hasText: desc }).first();
+    await row.getByLabel('Category').selectOption({ label: category });
+    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(100);
+  },
+);
+
+When('I apply it to similar import rows', async function (this: CombienWorld) {
+  await this.page.getByTestId('apply-similar').first().click();
+  await this.page.waitForLoadState('networkidle');
+  await this.page.getByTestId('apply-similar').waitFor({ state: 'detached' });
+});
+
+When('I close the import review modal', async function (this: CombienWorld) {
+  await this.page.getByTestId('import-review-modal').getByRole('button', { name: 'Close', exact: true }).click();
+  await this.page.getByTestId('import-review-modal').waitFor({ state: 'detached' });
+});
+
+Then('the pending import banner should show {string}', async function (this: CombienWorld, text: string) {
+  await this.page.getByTestId('pending-import-banner').getByText(text).waitFor({ state: 'visible' });
+});
+
+Then('the pending import banner should be gone', async function (this: CombienWorld) {
+  await this.page.getByTestId('pending-import-banner').waitFor({ state: 'detached' });
+});
+
+Then('the transactions table should not contain {string}', async function (this: CombienWorld, text: string) {
+  const body = await this.page.getByTestId('transactions-table').innerText();
+  assert.ok(!body.includes(text), `Did not expect transactions table to contain "${text}"`);
+});
+
+When('I reopen the pending import and commit it', async function (this: CombienWorld) {
+  await this.page.getByTestId('pending-import-review').click();
+  await this.page.getByTestId('import-row').first().waitFor({ state: 'visible' });
+  await this.page.getByTestId('import-commit').click();
+  await this.page.getByTestId('import-review-modal').waitFor({ state: 'detached' });
+  await this.page.waitForLoadState('networkidle');
+});
+
+When('I discard the whole import', async function (this: CombienWorld) {
+  this.page.once('dialog', (d) => void d.accept());
+  await this.page.getByTestId('import-discard-batch').click();
+  await this.page.getByTestId('import-review-modal').waitFor({ state: 'detached' });
+});

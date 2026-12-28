@@ -25,3 +25,30 @@ Feature: Historical Workbook Import, Bank CSV Import, and Local Exports
     Then the CSV import result should confirm "2" imported rows
     And the SQLite and CSV export endpoints should return valid files
     And no external network requests were made
+
+  Scenario: Stage a bank statement, review it in the modal, resume, commit, and dedupe
+    Given the database is seeded with realistic multi-month financial data
+    When I open the application
+    And I navigate to "io"
+    And I process the sample bank statement
+    Then the import review modal should list "4" rows
+    And the screen should match baseline screenshot "bank-import-modal"
+    When I set the category of import row "CORNER BAKERY" to "Restaurants"
+    And I apply it to similar import rows
+    And I set the category of import row "PAYROLL ACME" to "Salary"
+    And I set the category of import row "FRESH MARKET" to "Groceries"
+    Then the screen should match baseline screenshot "bank-import-modal-edited"
+    When I close the import review modal
+    Then the pending import banner should show "Pending import (4 uncommitted)"
+    When I navigate to "transactions"
+    Then the transactions table should not contain "CORNER BAKERY"
+    When I reopen the pending import and commit it
+    Then the pending import banner should be gone
+    And the transactions table should contain "CORNER BAKERY"
+    When I navigate to "io"
+    And I process the sample bank statement
+    Then the import review modal should flag "4" duplicates
+    And the screen should match baseline screenshot "bank-import-modal-duplicates"
+    When I discard the whole import
+    Then the pending import banner should be gone
+    And no external network requests were made

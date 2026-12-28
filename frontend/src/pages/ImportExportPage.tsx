@@ -6,6 +6,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Landmark,
   Upload,
 } from 'lucide-react';
 import { api, IS_DEMO_MODE } from '../api/client';
@@ -22,9 +23,22 @@ interface ImportExportPageProps {
   accounts: Account[];
   categories: Category[];
   onImported: () => Promise<void>;
+  onReviewImport: (batchId: number) => void;
 }
 
-export function ImportExportPage({ accounts, categories, onImported }: ImportExportPageProps) {
+export function ImportExportPage({
+  accounts,
+  categories,
+  onImported,
+  onReviewImport,
+}: ImportExportPageProps) {
+  // Bank statement importer state (uncommitted batch reviewed in a modal)
+  const [bankAccountId, setBankAccountId] = useState<number>(accounts[0]?.id ?? 0);
+  const [bankDefaultCatId, setBankDefaultCatId] = useState<number>(0);
+  const [bankFile, setBankFile] = useState<File | null>(null);
+  const [bankError, setBankError] = useState<string | null>(null);
+  const [bankBusy, setBankBusy] = useState(false);
+
   // XLSM importer state
   const [xlsmFile, setXlsmFile] = useState<File | null>(null);
   const [xlsmPreview, setXlsmPreview] = useState<XlsmPreview | null>(null);
@@ -48,6 +62,22 @@ export function ImportExportPage({ accounts, categories, onImported }: ImportExp
   const [csvResult, setCsvResult] = useState<CsvImportResult | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
   const [csvBusy, setCsvBusy] = useState(false);
+
+  async function handleProcessBankCsv() {
+    const accountId = bankAccountId || accounts[0]?.id;
+    if (!bankFile || !accountId) return;
+    setBankBusy(true);
+    setBankError(null);
+    try {
+      const batch = await api.createImport(bankFile, accountId, bankDefaultCatId || null);
+      setBankFile(null);
+      onReviewImport(batch.id);
+    } catch (err) {
+      setBankError(err instanceof Error ? err.message : 'Failed to process CSV');
+    } finally {
+      setBankBusy(false);
+    }
+  }
 
   async function handleSelectXlsm(file: File | null) {
     setXlsmFile(file);
@@ -271,12 +301,88 @@ export function ImportExportPage({ accounts, categories, onImported }: ImportExp
         )}
       </section>
 
-      {/* 2. Bank CSV Import */}
+      {/* 2. Bank statement CSV -> uncommitted batch -> review modal */}
+      <section
+        data-testid="bank-import-section"
+        className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="mb-3 flex items-center gap-2.5">
+          <Landmark className="h-5 w-5 text-blue-600" />
+          <div>
+            <h3 className="text-base font-semibold">Import Bank Statement</h3>
+            <p className="text-xs text-slate-500">
+              Headerless CSV: date (YYYY-MM-DD), description, money out, money in, balance. Rows
+              are staged for review and only hit your ledger when you commit.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+          <label>
+            <span className="mb-1 block font-medium text-slate-500">Account</span>
+            <select
+              data-testid="bank-import-account"
+              value={bankAccountId || accounts[0]?.id || 0}
+              onChange={(e) => setBankAccountId(Number(e.target.value))}
+              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+            >
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1 block font-medium text-slate-500">Default category (opt)</span>
+            <select
+              value={bankDefaultCatId}
+              onChange={(e) => setBankDefaultCatId(Number(e.target.value))}
+              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
+            >
+              <option value={0}>Leave uncategorized</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1 block font-medium text-slate-500">CSV file</span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              data-testid="bank-import-file"
+              onChange={(e) => {
+                setBankFile(e.target.files?.[0] ?? null);
+                setBankError(null);
+              }}
+              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-300 dark:file:bg-slate-800 dark:file:text-slate-200"
+            />
+          </label>
+          <button
+            type="button"
+            data-testid="bank-import-process"
+            disabled={bankBusy || !bankFile || accounts.length === 0}
+            onClick={() => void handleProcessBankCsv()}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {bankBusy ? 'Processing...' : 'Process & Review'}
+          </button>
+        </div>
+        {bankError && (
+          <p className="mt-2 text-sm text-rose-600" data-testid="bank-import-error">
+            {bankError}
+          </p>
+        )}
+      </section>
+
+      {/* 3. Generic CSV Import (column mapping) */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex items-center gap-2.5">
           <FileText className="h-5 w-5 text-blue-600" />
           <div>
-            <h3 className="text-base font-semibold">Import Bank CSV</h3>
+            <h3 className="text-base font-semibold">Import CSV with Column Mapping</h3>
             <p className="text-xs text-slate-500">
               Map columns from any bank statement CSV with automatic duplicate skipping.
             </p>
@@ -417,7 +523,7 @@ export function ImportExportPage({ accounts, categories, onImported }: ImportExp
         )}
       </section>
 
-      {/* 3. Local Backup & Export */}
+      {/* 4. Local Backup & Export */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex items-center gap-2.5">
           <Database className="h-5 w-5 text-slate-600 dark:text-slate-300" />

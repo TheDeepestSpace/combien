@@ -366,3 +366,77 @@ class CsvImportResultOut(StrictModel):
 
 
 ImportMode = Literal["replace", "append"]
+
+
+# --- Bank CSV import batches (uncommitted staging) ---
+
+
+class ImportRowOut(StrictModel):
+    id: int
+    line_number: int
+    src_date: str
+    src_description: str
+    src_amount: float
+    src_balance: float | None
+    timestamp: str
+    amount: float
+    category_id: int | None
+    receiver: str
+    note: str
+    include: bool
+    duplicate_of: int | None
+    suggested_category_id: int | None
+    suggested_receiver: str | None
+
+
+class ImportBatchSummaryOut(StrictModel):
+    id: int
+    account_id: int
+    account_name: str
+    bank_format: str
+    filename: str
+    created_at: str
+    row_count: int
+    duplicate_count: int
+
+
+class ImportBatchOut(ImportBatchSummaryOut):
+    rows: list[ImportRowOut]
+
+
+class ImportRowUpdate(StrictModel):
+    timestamp: str | None = Field(
+        default=None, pattern=r"^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}:\d{2})?$"
+    )
+    amount: float | None = None
+    category_id: int | None = None
+    receiver: str | None = Field(default=None, max_length=300)
+    note: str | None = Field(default=None, max_length=1000)
+    include: bool | None = None
+
+    @field_validator("timestamp")
+    @classmethod
+    def normalize_timestamp(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        s = v.strip().replace("T", " ")
+        if len(s) == 10:
+            return f"{s} 00:00:00"
+        return s
+
+
+class ImportRowsBulkUpdate(StrictModel):
+    row_ids: list[int] = Field(min_length=1)
+    category_id: int | None = None
+    receiver: str | None = Field(default=None, max_length=300)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class BankFormatOut(StrictModel):
+    key: str
+    label: str
+
+
+class ImportCommitOut(StrictModel):
+    committed_count: int
+    skipped_count: int

@@ -9,6 +9,10 @@ import type {
   CurrenciesResponse,
   DashboardData,
   ExchangeRate,
+  ImportBatch,
+  ImportBatchSummary,
+  ImportCommitResult,
+  ImportRowPatch,
   Transaction,
   TransactionsPage,
   XlsmImportResult,
@@ -262,6 +266,42 @@ export const api = {
     fd.append('mapping_json', JSON.stringify(mapping));
     return request<CsvImportResult>('/api/io/csv/import', { method: 'POST', body: fd });
   },
+
+  // Bank statement imports (uncommitted batches reviewed in a modal)
+  listPendingImports: async (): Promise<ImportBatchSummary[]> =>
+    IS_DEMO_MODE ? [] : request<ImportBatchSummary[]>('/api/imports'),
+  createImport: async (
+    file: File,
+    accountId: number,
+    defaultCategoryId: number | null,
+  ): Promise<ImportBatch> => {
+    if (IS_DEMO_MODE) {
+      throw new Error('Bank statement import is only available in the self-hosted Docker container.');
+    }
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('account_id', String(accountId));
+    if (defaultCategoryId) fd.append('default_category_id', String(defaultCategoryId));
+    return request<ImportBatch>('/api/imports', { method: 'POST', body: fd });
+  },
+  getImport: async (batchId: number) => request<ImportBatch>(`/api/imports/${batchId}`),
+  updateImportRow: async (batchId: number, rowId: number, patch: ImportRowPatch) =>
+    request<ImportBatch>(`/api/imports/${batchId}/rows/${rowId}`, jsonInit('PATCH', patch)),
+  updateImportRows: async (
+    batchId: number,
+    rowIds: number[],
+    patch: { category_id?: number; receiver?: string; note?: string },
+  ) =>
+    request<ImportBatch>(
+      `/api/imports/${batchId}/rows`,
+      jsonInit('PATCH', { row_ids: rowIds, ...patch }),
+    ),
+  discardImportRow: async (batchId: number, rowId: number) =>
+    request<void>(`/api/imports/${batchId}/rows/${rowId}`, { method: 'DELETE' }),
+  discardImport: async (batchId: number) =>
+    request<void>(`/api/imports/${batchId}`, { method: 'DELETE' }),
+  commitImport: async (batchId: number) =>
+    request<ImportCommitResult>(`/api/imports/${batchId}/commit`, { method: 'POST' }),
 
   // Demo-only helpers
   resetDemo: async () => {

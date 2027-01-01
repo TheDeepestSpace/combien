@@ -10,7 +10,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import AppConfig
 from app.db import Database
-from app.routers import accounts, categories, currencies, dashboard, io, transactions
+from app.routers import accounts, categories, currencies, dashboard, imports, io, transactions
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 CSRF_HEADER = "X-Requested-With"
@@ -52,6 +52,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.include_router(transactions.router)
     app.include_router(dashboard.router)
     app.include_router(io.router)
+    app.include_router(imports.router)
 
     # Serve bundled frontend SPA if built (zero external CDN dependencies)
     static_root = cfg.static_dir

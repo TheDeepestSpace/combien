@@ -24,6 +24,8 @@ interface TransactionsPageProps {
   onClearInitialCategoryFilter: () => void;
   onDataChanged: () => Promise<void>;
   onJumpToAddRate: (date: string, currency: string) => void;
+  /** Bumped when the ledger changes outside this page (e.g. an import commit). */
+  ledgerVersion?: number;
 }
 
 export function TransactionsPage({
@@ -35,6 +37,7 @@ export function TransactionsPage({
   onClearInitialCategoryFilter,
   onDataChanged,
   onJumpToAddRate,
+  ledgerVersion = 0,
 }: TransactionsPageProps) {
   const [items, setItems] = useState<Transaction[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -91,7 +94,7 @@ export function TransactionsPage({
 
   useEffect(() => {
     void loadTransactions();
-  }, [loadTransactions]);
+  }, [loadTransactions, ledgerVersion]);
 
   function startEdit(tx: Transaction) {
     const { date, time } = splitTimestamp(tx.timestamp);

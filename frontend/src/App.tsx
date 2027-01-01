@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api/client';
+import { ImportReviewModal } from './components/ImportReviewModal';
 import { Layout, type NavTab } from './components/Layout';
+import { PendingImportBanner } from './components/PendingImportBanner';
 import { AccountsPage } from './pages/AccountsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { CurrenciesPage } from './pages/CurrenciesPage';
@@ -13,6 +15,7 @@ import type {
   Category,
   CurrenciesResponse,
   DashboardData,
+  ImportBatchSummary,
 } from './types/finance';
 
 const INITIAL_SETTINGS: AppSettings = {
@@ -50,6 +53,9 @@ export function App() {
 
   const [drillCategoryId, setDrillCategoryId] = useState<number | null>(null);
   const [prefillRate, setPrefillRate] = useState<{ date: string; currency: string } | null>(null);
+  const [pendingImports, setPendingImports] = useState<ImportBatchSummary[]>([]);
+  const [reviewBatchId, setReviewBatchId] = useState<number | null>(null);
+  const [ledgerVersion, setLedgerVersion] = useState(0);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -61,13 +67,14 @@ export function App() {
   }, [darkMode]);
 
   const refreshAll = useCallback(async () => {
-    const [health, accts, cats, curs, setts, dash] = await Promise.all([
+    const [health, accts, cats, curs, setts, dash, pending] = await Promise.all([
       api.health(),
       api.getAccounts(),
       api.getCategories(),
       api.getCurrencies(),
       api.getSettings(),
       api.getDashboard(),
+      api.listPendingImports(),
     ]);
     setAsOfDate(health.as_of_date);
     setAccountsSummary(accts);
@@ -75,6 +82,11 @@ export function App() {
     setCurrencies(curs);
     setSettings(setts);
     setDashboard(dash);
+    setPendingImports(pending);
+  }, []);
+
+  const refreshPendingImports = useCallback(async () => {
+    setPendingImports(await api.listPendingImports());
   }, []);
 
   useEffect(() => {
@@ -100,6 +112,23 @@ export function App() {
         await refreshAll();
       }}
     >
+      <PendingImportBanner pending={pendingImports} onReview={setReviewBatchId} />
+
+      {reviewBatchId !== null && (
+        <ImportReviewModal
+          batchId={reviewBatchId}
+          categories={categories}
+          onClose={() => {
+            setReviewBatchId(null);
+            void refreshPendingImports();
+          }}
+          onChanged={async () => {
+            await refreshAll();
+            setLedgerVersion((v) => v + 1);
+          }}
+        />
+      )}
+
       {activeTab === 'dashboard' && (
         <DashboardPage
           data={dashboard}
@@ -123,6 +152,7 @@ export function App() {
           initialCategoryFilter={drillCategoryId}
           onClearInitialCategoryFilter={() => setDrillCategoryId(null)}
           onDataChanged={refreshAll}
+          ledgerVersion={ledgerVersion}
           onJumpToAddRate={(d, curr) => {
             setPrefillRate({ date: d, currency: curr });
             setActiveTab('currencies');
@@ -153,6 +183,10 @@ export function App() {
           accounts={accountsSummary.accounts}
           categories={categories}
           onImported={refreshAll}
+          onReviewImport={(batchId) => {
+            setReviewBatchId(batchId);
+            void refreshPendingImports();
+          }}
         />
       )}
     </Layout>

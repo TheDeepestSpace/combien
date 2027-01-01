@@ -215,3 +215,50 @@ export interface CsvColumnMapping {
   default_category_id: number;
   skip_duplicates: boolean;
 }
+
+export interface ImportRow {
+  id: number;
+  line_number: number;
+  src_date: string;
+  src_description: string;
+  src_amount: number;
+  src_balance: number | null;
+  timestamp: string;
+  amount: number;
+  category_id: number | null;
+  receiver: string;
+  note: string;
+  include: boolean;
+  duplicate_of: number | null;
+  suggested_category_id: number | null;
+  suggested_receiver: string | null;
+}
+
+export interface ImportBatchSummary {
+  id: number;
+  account_id: number;
+  account_name: string;
+  bank_format: string;
+  filename: string;
+  created_at: string;
+  row_count: number;
+  duplicate_count: number;
+}
+
+export interface ImportBatch extends ImportBatchSummary {
+  rows: ImportRow[];
+}
+
+export interface ImportRowPatch {
+  timestamp?: string;
+  amount?: number;
+  category_id?: number | null;
+  receiver?: string;
+  note?: string;
+  include?: boolean;
+}
+
+export interface ImportCommitResult {
+  committed_count: number;
+  skipped_count: number;
+}
